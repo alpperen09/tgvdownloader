@@ -1,6 +1,6 @@
 # tgvdownloader
 
-Telegram Web’de videoları tek tek veya toplu indirmenizi sağlayan bir Chrome uzantısıdır. Tampermonkey gerekmez.
+Telegram Web’de videoları tek tek veya toplu indirmenizi sağlayan bir Chrome uzantısıdır. **İndirmenin kapalı olduğu kanallarda** da Telegram Web’in oynatıcıya yüklediği videoları kaydedebilirsiniz. Tampermonkey gerekmez.
 
 ## Kurulum
 
@@ -13,7 +13,7 @@ Telegram Web’de videoları tek tek veya toplu indirmenizi sağlayan bir Chrome
 
 - **Seçilen videolar** — Sohbette veya **Kanal bilgisi → Medya** bölümünde videoları işaretleyin. **Seçilenleri indir** düğmesine basıp bir klasör seçin.
 - **Toplu indirme** — **Medya** sekmesini kaydırarak daha eski videoları yükleyin. **Toplu video** panelinde kutuları işaretleyip **İndir** düğmesine basın. Her grup için klasör bir kez sorulur.
-- **Tek video** — Videoyu açıp mavi indirme simgesine basın. Dosya Chrome’un varsayılan indirme klasörüne kaydedilir.
+- **Tek video** — Videoyu açın. Telegram indirme düğmesini gizlediğinde tgvdownloader aynı yere kendi mavi **İndir** düğmesini ekler. Düğmeye bastığınızda video Chrome’un varsayılan indirme klasörüne kaydedilir.
 
 İndirmeler bitene kadar sekmeyi açık tutun. Yalnızca indirme hakkınız olan içerikleri kaydedin.
 
