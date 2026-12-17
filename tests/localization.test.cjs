@@ -1,20 +1,20 @@
 const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { launch, openPage, installScript, media } = require('./helpers.cjs');
+const { launch, openPage, media } = require('./helpers.cjs');
 let browser;
 let page;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 afterEach(async () => { await page?.close(); });
 const panel = '#tel-downloader-progress-bar-container';
-const languageSelect = '#tel-download-language';
+const firstLimit = '#tel-download-settings [data-limit=files]';
 const image = '<img class="thumbnail" src="https://test.invalid/photo.jpg">';
-const chooseLanguage = async value => {
-  if (!await page.locator(languageSelect).isVisible()) await page.locator('.tel-settings-toggle').click();
-  await page.selectOption(languageSelect, value);
-};
+const changeBrowserLanguage = value => page.evaluate(language => {
+  Object.defineProperty(navigator, 'languages', { configurable: true, value: [language] });
+  window.dispatchEvent(new Event('languagechange'));
+}, value);
 
-test('language settings stay out of the task layout and support keyboard and outside dismissal', async () => {
+test('settings contain only download limits and support keyboard and outside dismissal', async () => {
   page = await openPage(browser);
   await page.evaluate(async () => {
     window.escaped = 0;
@@ -22,7 +22,7 @@ test('language settings stay out of the task layout and support keyboard and out
     await downloads.image('https://test.invalid/photo.jpg');
   });
   const toggle = page.getByRole('button', { name: 'Settings', exact: true });
-  assert.equal(await page.locator(languageSelect).isVisible(), false);
+  assert.equal(await page.locator(firstLimit).isVisible(), false);
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
   const gap = await page.evaluate(() => document.querySelector('.tel-task').getBoundingClientRect().top
     - document.querySelector('.tel-panel-heading').getBoundingClientRect().bottom);
@@ -30,37 +30,40 @@ test('language settings stay out of the task layout and support keyboard and out
   await toggle.focus();
   await page.keyboard.press('Enter');
   assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(await page.locator(languageSelect).evaluate(node => node === document.activeElement), true);
+  assert.equal(await page.locator('#tel-download-language, .tel-language-setting').count(), 0);
+  assert.deepEqual(await page.locator('#tel-download-settings select').evaluateAll(nodes => nodes.map(n => n.dataset.limit)), ['files', 'parts']);
+  assert.equal(await page.locator(firstLimit).evaluate(node => node === document.activeElement), true);
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator(languageSelect).isVisible(), false);
+  assert.equal(await page.locator(firstLimit).isVisible(), false);
   assert.equal(await toggle.evaluate(node => node === document.activeElement), true);
   assert.equal(await page.evaluate(() => escaped), 0);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => escaped), 1);
   await page.keyboard.press('Space');
-  await chooseLanguage('zh-CN');
+  await changeBrowserLanguage('zh-CN');
   assert.equal(await page.locator('.tel-settings-toggle').getAttribute('aria-label'), '设置');
   assert.equal(await page.locator('.tel-settings-toggle').getAttribute('title'), '设置');
   await page.locator('.tel-panel-title').click();
-  assert.equal(await page.locator(languageSelect).isVisible(), false);
+  assert.equal(await page.locator(firstLimit).isVisible(), false);
   assert.equal(await page.locator('.tel-settings-toggle').getAttribute('aria-expanded'), 'false');
-  assert.equal(await page.locator('.progress p').textContent(), '已交给浏览器');
+  assert.equal(await page.locator('.progress p').textContent(), '已完成');
   assert.deepEqual(await page.evaluate(() => ({ requests: requests.length, saved: saved.length, errors })), {
     requests: 1, saved: 1, errors: [],
   });
 });
 
-test('collapsing or dismissing the panel closes settings without resetting the language', async () => {
+test('collapsing or dismissing the panel closes settings without resetting the limits', async () => {
   page = await openPage(browser);
   await page.evaluate(() => downloads.image('https://test.invalid/photo.jpg'));
-  await chooseLanguage('ru');
+  await page.locator('.tel-settings-toggle').click();
+  await page.locator(firstLimit).selectOption('3');
   await page.locator('.tel-panel-toggle').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.tel-task-list').isVisible(), false);
-  assert.equal(await page.locator(languageSelect).isVisible(), false);
+  assert.equal(await page.locator(firstLimit).isVisible(), false);
   await page.locator('.tel-settings-toggle').click();
   assert.equal(await page.locator('.tel-task-list').isVisible(), false);
-  assert.equal(await page.locator(languageSelect).inputValue(), 'ru');
+  assert.equal(await page.locator(firstLimit).inputValue(), '3');
   await page.locator('.tel-panel-toggle').click();
   assert.equal(await page.locator('.tel-task-list').isVisible(), true);
   await page.locator('.tel-settings-toggle').click();
@@ -68,9 +71,9 @@ test('collapsing or dismissing the panel closes settings without resetting the l
   await page.keyboard.press('Enter');
   assert.equal(await page.locator(panel).isVisible(), false);
   await page.evaluate(() => downloads.image('https://test.invalid/next.jpg'));
-  assert.equal(await page.locator(languageSelect).isVisible(), false);
+  assert.equal(await page.locator(firstLimit).isVisible(), false);
   assert.equal(await page.locator('.tel-settings-toggle').getAttribute('aria-expanded'), 'false');
-  assert.equal(await page.locator(languageSelect).inputValue(), 'ru');
+  assert.equal(await page.locator(firstLimit).inputValue(), '3');
 });
 
 test('translation catalogs have every message and preserve interpolation parameters', async () => {
@@ -101,8 +104,8 @@ test('browser language detection handles regions, Chinese scripts, and English f
   ]) {
     page = await openPage(browser, media(image), '/k/', { locale });
     assert.equal(await page.locator(panel).getAttribute('lang'), expected, locale);
-    assert.equal(await page.locator('.tel-download').getAttribute('aria-label'), label, locale);
-    assert.equal(await page.locator('.tel-download').getAttribute('title'), label, locale);
+    assert.equal(await page.locator('.tel-download').getAttribute('aria-label'), 'tgvdownloader · ' + label, locale);
+    assert.equal(await page.locator('.tel-download').getAttribute('title'), 'tgvdownloader · ' + label, locale);
     await page.close();
   }
 });
@@ -128,7 +131,7 @@ test('switching language during a download updates controls without restarting o
     stream.enqueue(new Uint8Array(1024));
   });
   await page.locator('.tel-panel-toggle').click();
-  await chooseLanguage('ru');
+  await changeBrowserLanguage('ru');
   assert.equal(await page.locator('.tel-panel-title').textContent(), 'Загрузки (1)');
   assert.equal(await page.locator('.tel-panel-toggle').textContent(), 'Развернуть');
   assert.equal(await page.locator('.tel-task-list').evaluate(node => node.hidden), true);
@@ -138,36 +141,21 @@ test('switching language during a download updates controls without restarting o
   assert.equal(await page.locator('[data-action="cancel"]').textContent(), 'Отменить');
   assert.equal(await page.locator('[data-action="dismiss"]').getAttribute('aria-label'), 'Убрать карточку загрузки');
   assert.match(await page.locator('.tel-task-details').textContent(), /1,0 KB \/ 4,0 KB.*\/с/);
-  assert.equal(await page.locator('.tel-download').getAttribute('aria-label'), 'Скачать');
+  assert.equal(await page.locator('.tel-download').getAttribute('aria-label'), 'tgvdownloader · Скачать');
   await page.evaluate(async () => { stream.enqueue(new Uint8Array(3072)); stream.close(); await done; });
-  assert.equal(await page.locator('.progress p').textContent(), 'Передано браузеру');
+  assert.equal(await page.locator('.progress p').textContent(), 'Завершено');
   assert.deepEqual(await page.evaluate(() => ({ requests: requests.length, saved: saved.length, errors })), {
     requests: 1, saved: 1, errors: [],
   });
 });
 
-test('manual preference survives reload and browser changes; automatic mode can be restored', async () => {
-  page = await openPage(browser, media(image), '/a/', { locale: 'zh-TW' });
-  await page.evaluate(() => downloads.image('https://test.invalid/photo.jpg'));
-  await chooseLanguage('ru');
-  await page.reload();
-  await installScript(page);
-  assert.equal(await page.locator(panel).getAttribute('lang'), 'ru');
-  assert.equal(await page.locator(languageSelect).inputValue(), 'ru');
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['zh-CN'] });
-    window.dispatchEvent(new Event('languagechange'));
-  });
-  assert.equal(await page.locator(panel).getAttribute('lang'), 'ru');
-  // No tasks remain after reload, so change the hidden setting programmatically.
-  await page.locator(languageSelect).evaluate(select => { select.value = 'auto'; select.dispatchEvent(new Event('change')); });
+test('legacy manual language preferences have no effect on the settings or the panel', async () => {
+  page = await openPage(browser, media(image), '/a/', { locale: 'tr-TR', beforeScript: () =>
+    localStorage.setItem('tel-media-downloader-language', 'ru') });
+  assert.equal(await page.locator(panel).getAttribute('lang'), 'tr');
+  assert.equal(await page.locator('#tel-download-language').count(), 0);
+  await changeBrowserLanguage('zh-CN');
   assert.equal(await page.locator(panel).getAttribute('lang'), 'zh-CN');
-  assert.equal(await page.evaluate(() => localStorage.getItem('tel-media-downloader-language')), null);
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'languages', { value: ['zh-HK'] });
-    window.dispatchEvent(new Event('languagechange'));
-  });
-  assert.equal(await page.locator(panel).getAttribute('lang'), 'zh-TW');
 });
 
 test('invalid or unavailable storage does not prevent downloading or in-session language changes', async () => {
@@ -178,32 +166,20 @@ test('invalid or unavailable storage does not prevent downloading or in-session 
     });
     assert.equal(await page.locator(panel).getAttribute('lang'), 'zh-CN');
     await page.evaluate(() => downloads.image('https://test.invalid/photo.jpg'));
-    await chooseLanguage('en');
-    assert.equal(await page.locator('.progress p').textContent(), 'Sent to browser');
+    await changeBrowserLanguage('en');
+    assert.equal(await page.locator('.progress p').textContent(), 'Completed');
     assert.deepEqual(await page.evaluate(() => ({ saved: saved.length, errors })), { saved: 1, errors: [] });
     await page.close();
   }
 });
 
-test('language preferences synchronize across tabs on the same origin', async () => {
-  const context = await browser.newContext({ locale: 'en-US' });
-  try {
-    page = await openPage(browser, media(image), '/k/', { context });
-    await page.evaluate(() => downloads.image('https://test.invalid/photo.jpg'));
-    const other = await context.newPage();
-    await other.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '' }));
-    await other.goto('https://web.telegram.org/a/');
-    await other.evaluate(() => localStorage.setItem('tel-media-downloader-language', 'zh-TW'));
-    await page.waitForFunction(() => document.querySelector('#tel-downloader-progress-bar-container').lang === 'zh-TW');
-    assert.equal(await page.locator(languageSelect).inputValue(), 'zh-TW');
-    assert.equal(await page.locator('.progress p').textContent(), '已交給瀏覽器');
-    await other.evaluate(() => localStorage.removeItem('tel-media-downloader-language'));
-    await page.waitForFunction(() => document.querySelector('#tel-downloader-progress-bar-container').lang === 'en');
-    assert.equal(await page.locator(languageSelect).inputValue(), 'auto');
-    assert.equal(await page.evaluate(() => saved.length), 1);
-  } finally {
-    await context.close();
-  }
+test('a legacy preference change from another tab does not override the browser', async () => {
+  page = await openPage(browser, media(image), '/k/', { locale: 'tr-TR' });
+  await page.evaluate(() => {
+    localStorage.setItem('tel-media-downloader-language', 'ru');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'tel-media-downloader-language' }));
+  });
+  assert.equal(await page.locator(panel).getAttribute('lang'), 'tr');
 });
 
 test('existing errors translate on demand and retry still downloads successfully', async () => {
@@ -213,13 +189,13 @@ test('existing errors translate on demand and retry still downloads successfully
     await downloads.video('https://test.invalid/video');
   });
   assert.equal(await page.locator('.tel-task-error').textContent(), '下载请求失败（HTTP 500）');
-  await chooseLanguage('zh-TW');
+  await changeBrowserLanguage('zh-TW');
   assert.equal(await page.locator('.tel-task-error').textContent(), '下載請求失敗（HTTP 500）');
   assert.equal(await page.locator('.progress p').textContent(), '失敗');
   await page.evaluate(() => { fetch = async () => response('video/mp4', 'bytes 0-2/3'); });
   await page.getByRole('button', { name: '重試', exact: true }).click();
-  await page.waitForSelector('[data-state="handedOff"]');
-  assert.equal(await page.locator('.progress p').textContent(), '已交給瀏覽器');
+  await page.waitForSelector('[data-state="completed"]');
+  assert.equal(await page.locator('.progress p').textContent(), '已完成');
   assert.equal(await page.evaluate(() => saved.length), 1);
 });
 
@@ -234,7 +210,9 @@ test('localized validation and browser errors preserve useful diagnostics as tex
     fetch = async () => { throw new Error('<img src=x onerror=alert(1)>'); };
     await downloads.video('https://test.invalid/network-error');
   });
-  assert.equal(await page.locator('.tel-task-error').first().textContent(), '下载失败：<img src=x onerror=alert(1)>');
+  assert.deepEqual(await page.locator('.tel-task-error').allTextContents(), [
+    '预期为视频，实际收到 text/plain', '下载失败：<img src=x onerror=alert(1)>',
+  ]);
   assert.equal(await page.locator(`${panel} img`).count(), 0);
 });
 
@@ -249,16 +227,16 @@ test('WebA and WebK stories and pinned controls use the chosen language as they 
     }, pathname);
     const buttons = await page.locator('button.tel-download').evaluateAll(nodes => nodes.map(node => ({ title: node.title, label: node.getAttribute('aria-label') })));
     assert.equal(buttons.length, pathname === '/a/' ? 1 : 2);
-    assert.ok(buttons.every(button => button.title === '下載' && button.label === '下載'));
+    assert.ok(buttons.every(button => button.title === 'tgvdownloader · 下載' && button.label === button.title));
     if (pathname === '/k/') {
-      assert.equal(await page.locator('._tel_download_button_pinned_container').getAttribute('aria-label'), '媒體正在載入');
+      assert.equal(await page.locator('._tel_download_button_pinned_container').getAttribute('aria-label'), 'tgvdownloader · 媒體正在載入');
     }
     assert.deepEqual(await page.evaluate(() => errors), []);
     await page.close();
   }
 });
 
-test('all language choices fit a narrow screen and keep controls reachable in dark mode', async () => {
+test('all browser languages fit a narrow screen and keep controls reachable in dark mode', async () => {
   page = await openPage(browser);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.evaluate(async () => {
@@ -268,7 +246,7 @@ test('all language choices fit a narrow screen and keep controls reachable in da
     await downloads.video('https://test.invalid/video');
   });
   for (const locale of ['en', 'zh-CN', 'zh-TW', 'ru', 'my']) {
-    await chooseLanguage(locale);
+    await changeBrowserLanguage(locale);
     const layout = await page.locator(panel).evaluate(node => {
       const rect = node.getBoundingClientRect();
       return {

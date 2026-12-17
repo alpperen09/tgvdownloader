@@ -3,12 +3,15 @@ const path = require('node:path');
 const { chromium } = require('playwright-core');
 
 const source = fs.readFileSync(path.join(__dirname, '../src/tel_download.js'), 'utf8')
+  // Unit tests substitute the disk sink. extension.test.cjs runs the real
+  // bridge and Chrome downloads API in an isolated extension profile.
+  .replace('single: batch ? null : reserveSingle()', 'single: batch ? null : { open: name => window.createWriter(name), dispose() {} }')
   .replace('logger.info("Completed script setup.");',
-    'window.downloads = { video: tel_download_video, audio: tel_download_audio, image: tel_download_image }; window.downloadI18n = { messages: UI_MESSAGES, languages: UI_LANGUAGES, translate };');
+    'window.downloads = { video: url => downloadMedia(url, "video"), audio: url => downloadMedia(url, "audio"), image: url => downloadMedia(url, "image") }; window.downloadI18n = { messages: UI_MESSAGES, languages: UI_LANGUAGES, translate };');
 
 exports.launch = () => chromium.launch({
   headless: true,
-  ...(process.env.TEL_TEST_BROWSER ? { executablePath: process.env.TEL_TEST_BROWSER } : {}),
+  ...(process.env.TEL_TEST_BROWSER ? { executablePath: process.env.TEL_TEST_BROWSER } : { channel: 'chromium' }),
 });
 
 exports.installScript = page => page.addScriptTag({ content: source });
@@ -17,15 +20,14 @@ exports.openPage = async (browser, html = '', pathname = '/k/', options = {}) =>
   const page = options.context ? await options.context.newPage()
     : await browser.newPage({ locale: options.locale || 'en-US' });
   await page.route('**/*', route => route.request().isNavigationRequest()
-    ? route.fulfill({ contentType: 'text/html', body: html })
+    ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: html })
     : route.abort());
   await page.goto('https://web.telegram.org' + pathname);
   await page.evaluate(() => {
     window.ticks = [];
     window.setInterval = fn => ticks.push(fn);
     window.refresh = () => ticks.forEach(fn => fn());
-    window.unsafeWindow = window;
-    delete window.showSaveFilePicker;
+    window.showSaveFilePicker = () => { throw new Error('Unexpected per-file picker'); };
     window.saved = [];
     window.blobs = [];
     window.requests = [];
@@ -39,11 +41,47 @@ exports.openPage = async (browser, html = '', pathname = '/k/', options = {}) =>
       errors.push(event.message);
       event.preventDefault();
     });
-    HTMLAnchorElement.prototype.click = function () {
-      saved.push({ name: this.download, href: this.href });
+    HTMLAnchorElement.prototype.click = () => errors.push('Unexpected browser download');
+    window.picked = 0;
+    window.createWriter = async name => {
+      const chunks = [];
+      return {
+        write: async chunk => { chunks.push(chunk); },
+        close: async () => {
+          const blob = new Blob(chunks);
+          blobs.push(blob);
+          saved.push({ name });
+        },
+        abort: async () => {},
+      };
     };
-    URL.createObjectURL = blob => { blobs.push(blob); return 'blob:test'; };
-    URL.revokeObjectURL = () => {};
+    window.makeDirectory = (name = 'Videos') => {
+      const files = new Map();
+      return {
+        name,
+        getFileHandle: async (name, options) => {
+          if (!files.has(name)) {
+            if (!options?.create) throw new DOMException('Missing', 'NotFoundError');
+            const handle = {
+              name, isSameEntry: async item => handle === item,
+              getFile: async () => ({ size: 0 }),
+              createWritable: () => createWriter(name),
+            };
+            files.set(name, handle);
+          }
+          return files.get(name);
+        },
+        removeEntry: async name => files.delete(name),
+      };
+    };
+    window.showDirectoryPicker = async () => { picked++; return makeDirectory(); };
+    window.waitUntil = async check => {
+      for (let i = 0; i < 300; i++) {
+        if (check()) return;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      throw Error('Timed out waiting for ' + check);
+    };
     window.response = (type, range, body = 'abc', status = 206) => new Response(body, {
       status,
       headers: { 'Content-Type': type, ...(range ? { 'Content-Range': range } : {}) },

@@ -24,9 +24,8 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Environment:**
- - Browser: [e.g. Chrome, Firefox]
- - Tampermonkey (or other similar extensions) Version: [e.g. 4.11]
- - Script Version: [e.g. 1.0.0]
+ - Browser and version: [e.g. Chrome 145]
+ - tgvdownloader version: [e.g. 3.0.0]
 
 **Additional context**
 Add any other context about the problem here.

@@ -9,15 +9,17 @@ afterEach(async () => { await page?.close(); });
 
 test('WebK toolbar follows a replacement media node', async () => {
   page = await openPage(browser, media('<img class="thumbnail" src="https://test.invalid/first.jpg">'));
-  const result = await page.evaluate(async () => {
+  await page.evaluate(() => {
     refresh();
     const replacement = document.createElement('div');
     replacement.className = 'media-viewer-aspecter';
     replacement.innerHTML = '<img class="thumbnail" src="https://test.invalid/second.jpg">';
     document.querySelector('.media-viewer-aspecter').replaceWith(replacement);
     refresh();
-    document.querySelector('.media-viewer-buttons .tel-download').click();
-    await settle();
+  });
+  await page.locator('.media-viewer-buttons .tel-download').click();
+  await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+  const result = await page.evaluate(() => {
     return requests[0]?.url;
   });
   assert.equal(result, 'https://test.invalid/second.jpg');
@@ -25,12 +27,14 @@ test('WebK toolbar follows a replacement media node', async () => {
 
 test('WebK toolbar follows an image-to-video transition', async () => {
   page = await openPage(browser, media('<img class="thumbnail" src="https://test.invalid/first.jpg">'));
-  const result = await page.evaluate(async () => {
+  await page.evaluate(() => {
     refresh();
     document.querySelector('.media-viewer-aspecter').innerHTML = '<video src="https://test.invalid/second.mp4"></video>';
     refresh();
-    document.querySelector('.media-viewer-buttons .tel-download').click();
-    await settle();
+  });
+  await page.locator('.media-viewer-buttons .tel-download').click();
+  await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+  const result = await page.evaluate(() => {
     return { url: requests[0]?.url, errors };
   });
   assert.equal(result.url, 'https://test.invalid/second.mp4');
@@ -53,74 +57,79 @@ test('pinned audio recovers when its new source loads later', async () => {
     element.audio.src = 'https://test.invalid/second.ogg';
     refresh();
     fetch = async url => { requests.push(url); return response('audio/ogg', 'bytes 0-2/3'); };
-    button.click();
-    await settle();
-    return { loadingDisabled, readyDisabled: button.disabled, requests, errors };
+    return { loadingDisabled, readyDisabled: button.disabled };
+  });
+  await page.locator('._tel_download_button_pinned_container').click();
+  await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+  const saved = await page.evaluate(() => {
+    return { requests, errors };
   });
   assert.equal(result.loadingDisabled, true);
   assert.equal(result.readyDisabled, false);
-  assert.deepEqual(result.requests, ['https://test.invalid/second.ogg']);
-  assert.deepEqual(result.errors, []);
+  assert.deepEqual(saved.requests, ['https://test.invalid/second.ogg']);
+  assert.deepEqual(saved.errors, []);
 });
 
-test('unavailable native buttons supply icons without replacing the fallback', async () => {
-  for (const attribute of ['disabled', 'aria-disabled="true"', 'hidden']) {
-    page = await openPage(browser, media('<img class="thumbnail" src="https://test.invalid/photo.jpg">'));
-    const result = await page.evaluate(attribute => {
-      document.querySelector('.media-viewer-buttons').innerHTML = `<button class="btn-icon" aria-label="Download" ${attribute}><span class="tgico">&#xe973;</span></button>`;
+test('Web K places a distinct button at the exact native slot and never clicks or restores the original', async () => {
+  for (const attr of ['class="hide"', 'hidden', 'disabled', 'aria-disabled="true"', 'class="quality-download-options-button-menu"', '']) {
+    page = await openPage(browser, media('<img class="thumbnail" alt="sample" src="/photo.jpg">'));
+    await page.evaluate(attr => {
+      const row = document.querySelector('.media-viewer-buttons');
+      row.innerHTML = `<button class="hide" aria-label="Delete"></button><button id="native" aria-label="Download" ${attr}><span class="tgico">&#xe973;</span></button><button id="next"></button>`;
+      window.nativeClicks = 0;
+      document.querySelector('#native').onclick = () => nativeClicks++;
       refresh();
-      const fallback = document.querySelector('.media-viewer-buttons .tel-download');
-      const glyph = fallback?.textContent;
-      const native = document.querySelector('.media-viewer-buttons button:not(.tel-download)');
-      native.removeAttribute('disabled');
-      native.removeAttribute('aria-disabled');
-      native.removeAttribute('hidden');
       refresh();
-      return { glyph, remaining: document.querySelectorAll('.media-viewer-buttons .tel-download').length };
-    }, attribute);
-    assert.equal(result.glyph, '\ue973');
-    assert.equal(result.remaining, 0);
+    }, attr);
+    const custom = page.locator('.media-viewer-buttons .tel-download');
+    assert.equal(await custom.count(), 1);
+    assert.equal(await custom.getAttribute('title'), 'tgvdownloader · Download');
+    assert.ok(await custom.locator('.tel-download-icon svg').isVisible());
+    assert.ok(await page.locator('#native').isHidden());
+    assert.ok(await page.locator('.hide[aria-label="Delete"] + .tel-download + #native + #next').count());
+    assert.equal(await page.locator('#native').evaluate(node => node.classList.contains('hide')), attr === 'class="hide"');
+    await custom.click();
+    await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+    assert.deepEqual(await page.evaluate(() => [nativeClicks, picked, saved[0].name, errors]), [0, 0, 'photo.jpg', []]);
     await page.close();
   }
 });
 
-test('WebK icons fall back to SVG and follow native code point changes', async () => {
+test('a story uses the extension logo independently of Telegram icon fonts', async () => {
   page = await openPage(browser, '<div id="stories-viewer"><div class="_ViewerStoryHeaderRight_test"></div></div>');
-  const result = await page.evaluate(() => {
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<button class="quality-download-options-button-menu"><span class="tgico">&#xe973;</span></button>');
     refresh();
-    const fallback = !!document.querySelector('.tel-download-icon svg');
-    document.body.insertAdjacentHTML('beforeend', '<button class="quality-download-options-button-menu" aria-label="下载"><span class="tgico">&#xe973;</span></button>');
-    refresh();
-    const initial = document.querySelector('.tel-download-icon').textContent;
     document.querySelector('.quality-download-options-button-menu .tgico').textContent = '\uea55';
     refresh();
-    return { fallback, initial, updated: document.querySelector('.tel-download-icon').textContent };
   });
-  assert.deepEqual(result, { fallback: true, initial: '\ue973', updated: '\uea55' });
+  assert.equal(await page.locator('.tel-download-icon svg').count(), 1);
+  assert.ok(await page.locator('.quality-download-options-button-menu').isVisible());
 });
 
-test('restoring downloads does not expose unrelated hidden actions', async () => {
-  page = await openPage(browser, media('<img class="thumbnail" src="https://test.invalid/photo.jpg">'));
-  const result = await page.evaluate(() => {
-    document.querySelector('.media-viewer-buttons').innerHTML = '<button class="btn-icon hide" aria-label="Delete"></button><button class="btn-icon hide" aria-label="Download"></button>';
-    refresh();
-    return {
-      deleteHidden: document.querySelector('[aria-label="Delete"]').classList.contains('hide'),
-      downloadHidden: document.querySelector('[aria-label="Download"]').classList.contains('hide'),
-    };
-  });
-  assert.deepEqual(result, { deleteHidden: true, downloadHidden: false });
+test('Web A replaces an existing icon in place and ignores synthetic clicks', async () => {
+  page = await openPage(browser, '<div id="MediaViewer"><div class="MediaViewerActions"><button id="share"></button><button id="native"><i class="icon-download"></i></button></div><div class="MediaViewerSlide--active"><div class="VideoPlayer"><video src="/film.mp4"></video></div></div></div>', '/a/');
+  assert.ok(await page.locator('#native').isHidden());
+  const custom = page.locator('#share + .tel-download');
+  assert.equal(await custom.count(), 1);
+  await custom.evaluate(node => node.click());
+  assert.equal(await page.evaluate(() => picked), 0);
+  await custom.click();
+  await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+  assert.deepEqual(await page.evaluate(() => [picked, saved[0].name, errors]), [0, 'film.mp4', []]);
 });
 
 test('WebA renders separate toolbar and player buttons and follows media changes', async () => {
   page = await openPage(browser, '<div id="MediaViewer"><div class="MediaViewerActions"></div><div class="MediaViewerSlide--active"><div class="MediaViewerContent"><div class="VideoPlayer"><video src="https://test.invalid/first.mp4"></video><div class="VideoPlayerControls"><div class="buttons"><div class="spacer"></div></div></div></div></div></div></div>', '/a/');
-  const result = await page.evaluate(async () => {
+  await page.evaluate(() => {
     refresh();
-    const count = document.querySelectorAll('#MediaViewer .tel-download').length;
+
     document.querySelector('video').src = 'https://test.invalid/second.mp4';
-    document.querySelector('.MediaViewerActions .tel-download').click();
-    await settle();
-    return { count, timers: ticks.length, url: requests[0]?.url, errors };
+  });
+  await page.locator('.MediaViewerActions .tel-download').click();
+  await page.waitForSelector('[data-state="completed"]', { timeout: 3000 });
+  const result = await page.evaluate(() => {
+    return { count: document.querySelectorAll('#MediaViewer .tel-download').length, timers: ticks.length, url: requests[0]?.url, errors };
   });
   assert.deepEqual(result, { count: 2, timers: 1, url: 'https://test.invalid/second.mp4', errors: [] });
 });

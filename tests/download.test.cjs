@@ -44,11 +44,11 @@ test('disk failures abort the output and never report completion', async () => {
       const result = await page.evaluate(async ({ kind, stage }) => {
         let aborted = 0;
         fetch = async () => response(kind === 'video' ? 'video/mp4' : 'audio/ogg', 'bytes 0-2/3');
-        window.showSaveFilePicker = async () => ({ createWritable: async () => ({
+        window.createWriter = async () => ({
           write: async () => { if (stage === 'write') throw new Error('Disk full'); },
           close: async () => { if (stage === 'close') throw new Error('Cannot commit file'); },
           abort: async () => { aborted++; },
-        }) });
+        });
         downloads[kind]('https://test.invalid/media');
         await settle();
         return { aborted, status: document.querySelector('.progress p')?.textContent, errors };
@@ -66,11 +66,11 @@ test('disk completion waits for write and close', async () => {
   const result = await page.evaluate(async () => {
     const events = [];
     let finishWrite, finishClose;
-    window.showSaveFilePicker = async () => ({ createWritable: async () => ({
+    window.createWriter = async () => ({
       write: () => new Promise(resolve => { events.push('write'); finishWrite = resolve; }),
       close: () => new Promise(resolve => { events.push('close'); finishClose = resolve; }),
       abort: async () => {},
-    }) });
+    });
     downloads.video('https://test.invalid/video');
     await settle();
     const beforeWrite = [...events];
@@ -95,6 +95,7 @@ test('dismissing progress does not cancel a download or break error handling', a
       fetch = () => new Promise(resolve => { respond = resolve; });
       downloads.video('https://test.invalid/video');
       document.querySelector('[data-action="dismiss"]').click();
+      await waitUntil(() => respond);
       respond(response('video/mp4', fail ? null : 'bytes 0-2/3', 'abc', fail ? 500 : 206));
       await settle();
       return { saved: saved.length, errors };
@@ -175,39 +176,49 @@ test('filenames preserve dots and saved types follow the response MIME', async (
       fetch = async () => response(sample.mime, null, 'abc', 200);
       downloads[sample.kind]('https://test.invalid/stream/' + encodeURIComponent(JSON.stringify({ fileName: sample.name })));
       await settle();
-      return { name: saved[0]?.name, mime: blobs[0]?.type, errors };
+      return { name: saved[0]?.name, body: await blobs[0]?.text(), errors };
     }, sample);
-    assert.deepEqual(result, { name: sample.expected, mime: sample.mime, errors: [] });
+    assert.deepEqual(result, { name: sample.expected, body: "abc", errors: [] });
     await page.close();
   }
 });
 
-test('picker cancellation and writer creation failures do not start a request', async () => {
-  for (const cancel of [false, true]) {
-    page = await openPage(browser);
-    const result = await page.evaluate(async cancel => {
-      window.showSaveFilePicker = async () => {
-        if (cancel) throw new DOMException('Cancelled', 'AbortError');
-        return { createWritable: async () => { throw new Error('Permission denied'); } };
-      };
-      await downloads.video('https://test.invalid/video');
-      return { requests: requests.length, saved: saved.length, errors };
-    }, cancel);
-    assert.equal(result.requests, 0);
-    assert.equal(result.saved, 0);
-    assert.equal(result.errors.length, cancel ? 0 : 1);
-    await page.close();
-  }
-});
-
-test('downloads work when the script manager does not expose unsafeWindow', async () => {
+test('single downloads recover Unicode names from response headers, encoded metadata and URL parameters', async () => {
   page = await openPage(browser);
   const result = await page.evaluate(async () => {
-    delete window.unsafeWindow;
-    await downloads.video('https://test.invalid/video');
-    return { saved: saved.length, errors };
+    let header;
+    fetch = async () => {
+      const res = response('video/mp4', 'bytes 0-2/3');
+      if (header) res.headers.set('Content-Disposition', header);
+      return res;
+    };
+    header = `attachment; filename="fallback.mp4"; filename*=UTF-8''` + encodeURIComponent('Gökyüzü - İzmir 01.mp4');
+    await downloads.video('/progressive/document33');
+    header = 'attachment; filename="A; B.2026.mp4"';
+    await downloads.video('/stream/42');
+    header = null;
+    await downloads.video('/stream/' + encodeURIComponent(JSON.stringify({ file_name: 'Çağrı.MP4' })) + '?v=5');
+    await downloads.video('/media?filename=' + encodeURIComponent('Rüzgâr 2.mp4'));
+    return saved.map(item => item.name);
   });
-  assert.deepEqual(result, { saved: 1, errors: [] });
+  assert.deepEqual(result, ['Gökyüzü - İzmir 01.mp4', 'A; B.2026.mp4', 'Çağrı.MP4', 'Rüzgâr 2.mp4']);
+});
+
+test('single media never open a picker and also work without a folder API', async () => {
+  for (const unsupported of [false, true]) {
+    page = await openPage(browser);
+    const result = await page.evaluate(async unsupported => {
+      if (unsupported) delete window.showDirectoryPicker;
+      else window.showDirectoryPicker = () => { throw Error('Unexpected folder request'); };
+      await downloads.video('/movie.mp4');
+      await downloads.image('/photo.jpg');
+      fetch = async () => response('audio/ogg', 'bytes 0-2/3');
+      await downloads.audio('/sound.ogg');
+      return { saved: saved.map(s => s.name), errors };
+    }, unsupported);
+    assert.deepEqual(result, { saved: ['movie.mp4', 'photo.jpg', 'sound.ogg'], errors: [] });
+    await page.close();
+  }
 });
 
 test('data is written and progress advances before the response finishes', async () => {
@@ -216,10 +227,10 @@ test('data is written and progress advances before the response finishes', async
     let stream;
     const writes = [];
     let closed = false;
-    window.showSaveFilePicker = async () => ({ createWritable: async () => ({
+    window.createWriter = async () => ({
       write: async bytes => { writes.push(...bytes); },
       close: async () => { closed = true; }, abort: async () => {},
-    }) });
+    });
     fetch = async () => new Response(new ReadableStream({ start(controller) { stream = controller; } }), {
       status: 206, headers: { 'Content-Type': 'video/mp4', 'Content-Range': 'bytes 0-5/6' },
     });

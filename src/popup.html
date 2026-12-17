@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>tgvdownloader</title>
+    <link rel="stylesheet" href="popup.css">
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img src="icons/48.png" width="32" height="32" alt="">
+      <strong>tgvdownloader</strong>
+      <small id="version"></small>
+    </header>
+    <main>
+      <section role="status" aria-live="polite">
+        <span id="status">Bağlantı kontrol ediliyor</span>
+        <h1 id="heading">Telegram Web</h1>
+        <p id="help">Geçerli sekme kontrol ediliyor.</p>
+      </section>
+      <button type="button" id="open" hidden>Toplu video panelini aç</button>
+      <a id="launch" href="https://web.telegram.org/k/" target="_blank" rel="noopener noreferrer" hidden>Telegram Web K’yi aç ↗</a>
+      <p id="error" role="alert" hidden>Sekme değişti. Telegram Web’i yenileyip tekrar deneyin.</p>
+    </main>
+    <footer>
+      <span>Telegram Web</span>
+      <a href="https://web.telegram.org/k/" target="_blank" rel="noopener noreferrer">Web K ↗</a>
+      <a href="https://web.telegram.org/a/" target="_blank" rel="noopener noreferrer">Web A ↗</a>
+    </footer>
+  </body>
+</html>
