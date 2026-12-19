@@ -22,6 +22,46 @@
       <button type="button" id="open" hidden>Toplu video panelini aç</button>
       <a id="launch" href="https://web.telegram.org/k/" target="_blank" rel="noopener noreferrer" hidden>Telegram Web K’yi aç ↗</a>
       <p id="error" role="alert" hidden>Sekme değişti. Telegram Web’i yenileyip tekrar deneyin.</p>
+      <details id="channel-config">
+        <summary>
+          <span>Kanala gönderme ayarları</span>
+          <small id="channel-summary">Web K</small>
+        </summary>
+        <div class="channel-body">
+          <label class="field">
+            <span>Gönderim yöntemi</span>
+            <select id="send-mode">
+              <option value="webk">Telegram Web K oturumu (2 GB / 4 GB)</option>
+              <option value="bot">Telegram Bot API (Web K &amp; Web A)</option>
+            </select>
+          </label>
+          <p id="webk-note" class="note"></p>
+          <div id="bot-fields" hidden>
+            <label class="field">
+              <span>Bot Token</span>
+              <input id="bot-token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH...">
+            </label>
+            <label class="field">
+              <span>Kanal ID veya @kullaniciadi</span>
+              <input id="bot-chat" type="text" autocomplete="off" spellcheck="false" placeholder="@benimkanalim veya -1001234567890">
+            </label>
+            <label class="field">
+              <span>Bot API adresi (isteğe bağlı)</span>
+              <input id="bot-api" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.telegram.org">
+            </label>
+            <p class="note">Standart Bot API en fazla 50 MB destekler. Botu kanala yönetici olarak ekleyin.</p>
+            <div class="bot-actions">
+              <button type="button" id="bot-save">Kaydet ve test et</button>
+              <button type="button" id="bot-clear" class="secondary">Temizle</button>
+            </div>
+            <p id="bot-feedback" role="status" aria-live="polite" hidden></p>
+          </div>
+          <label class="check">
+            <input type="checkbox" id="keep-caption" checked>
+            <span>Orijinal video açıklamasını (caption) koru</span>
+          </label>
+        </div>
+      </details>
     </main>
     <footer>
       <span>Telegram Web</span>

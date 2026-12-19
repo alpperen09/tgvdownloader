@@ -50,12 +50,13 @@ before(async () => {
 });
 after(async () => { await context?.close(); });
 
-test('MV3 only grants downloads and Telegram Web content scripts', () => {
+test('MV3 only grants downloads, storage, Bot API host, and Telegram Web content scripts', () => {
   assert.equal(manifest.name, 'tgvdownloader');
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['downloads']);
-  for (const key of ['host_permissions', 'optional_permissions',
-    'optional_host_permissions', 'externally_connectable', 'web_accessible_resources']) {
+  assert.deepEqual(manifest.permissions, ['downloads', 'storage']);
+  assert.deepEqual(manifest.host_permissions, ['https://api.telegram.org/*']);
+  assert.deepEqual(manifest.optional_host_permissions, ['http://localhost/*', 'http://127.0.0.1/*']);
+  for (const key of ['optional_permissions', 'externally_connectable', 'web_accessible_resources']) {
     assert.equal(manifest[key], undefined);
   }
   for (const script of manifest.content_scripts) {

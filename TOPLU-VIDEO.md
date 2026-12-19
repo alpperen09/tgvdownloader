@@ -1,4 +1,4 @@
-# tgvdownloader 3.3.1 · Toplu video
+# tgvdownloader 3.4.1 · Toplu video
 
 **tgvdownloader**, Telegram Web için bağımsız bir Chrome uzantısıdır. [Kurulum ve güncelleme](./README.md) adımlarını tamamladıktan sonra araç çubuğundaki mavi indirme simgesiyle bağlantı durumunu kontrol edebilirsiniz.
 
@@ -32,6 +32,16 @@ Bir videonun kaynağı henüz hazır değilse Telegram’ın yüklemesini bekley
 **Tekrar dene** özgün dosya adını ve ilk grubun klasörünü kullanır. Başarılı deneme, hata sayısını bir azaltır ve kaydedilen sayısını bir artırır. Toplam değişmez. Örneğin 140 dosyadan 139’u kaydedildiyse son dosyanın başarılı denemesiyle sonuç 140 kaydedildi, 0 hata olur.
 
 ![İndirmeler bölümünün üstünde grup ilerlemesi](./docs/tg331-downloads.png)
+
+## Kanala doğrudan gönderme
+
+Algılanan veya seçilen videoları bilgisayara indirmek yerine doğrudan kendi Telegram kanalınıza gönderebilirsiniz:
+
+- **Toplu panelden:** **Toplu video** panelindeki **Hedef kanal** alanından yazma yetkiniz olan bir kanalı (veya **Kayıtlı Mesajlar**’ı) seçin, **Video açıklamasını koru** tercihini belirleyin ve **Kanala gönder** düğmesine basın.
+- **Telegram’ın yerel seçiminden:** Sohbette veya **Medya** sekmesinde videoları işaretlediğinizde **Seçilenleri indir** düğmesinin yanında çıkan **Kanala gönder** düğmesini kullanın.
+- **Tekli oynatıcıdan:** Video oynatıcısındaki mavi indirme simgesinin yanında yer alan yeşil **Kanala gönder** düğmesine basın.
+- **Sıfır-disk 4×4 paralel aktarım:** Korumasız kanallarda sunucu içi anında kopyalama (`drop_author`) yapılır. Paylaşım/indirme kapalı (`noforwards`) kanallarda ise cihaz diskine geçici dosya yazılmadan **4 paralel indirme + 4 paralel 512 KiB yükleme** boru hattıyla (sınırlı ~3 MiB RAM tamponu) doğrudan hedef kanala aktarılır. **Video başına parça** ayarı (1–4) bu paralelliği doğrudan kontrol eder.
+- **Bot API (isteğe bağlı):** Araç çubuğundaki uzantı simgesinden **Kanala gönderme ayarları** bölümünü açarak Bot Token + Kanal ID (veya yerel Bot API sunucusu) tanımlayabilirsiniz.
 
 ## Medya sekmesinin kapsamı
 
