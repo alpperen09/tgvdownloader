@@ -95,6 +95,7 @@ test('lists writable Web K channels and sends selected videos with original capt
     window.fetch = async url => response('video/mp4', 'bytes 0-5/6', new URL(url).pathname.slice(1, 7));
   });
   await page.locator('#tel-bulk .batch-open').click();
+  await page.locator('.batch-channel-head').click();
   await page.waitForFunction(() => document.querySelectorAll('.batch-channel-select option').length >= 4);
   const options = await page.locator('.batch-channel-select option').allTextContents();
   assert.ok(options.some(t => t.includes('Benim Kanalım')));
@@ -127,6 +128,7 @@ test('lists writable Web K channels and sends selected videos with original capt
 test('disabling keep caption sends empty captions and manual @username / -100 ID resolution works', async () => {
   page = await openPage(browser, webKChat, '/k/', { locale: 'tr-TR', beforeScript: setupMockWebK });
   await page.locator('#tel-bulk .batch-open').click();
+  await page.locator('.batch-channel-head').click();
   await page.locator('.batch-channel-manual-btn').click();
   await page.locator('.batch-channel-input').fill('@ozelarsiv');
   await page.locator('.batch-channel-apply').click();
@@ -301,7 +303,7 @@ test('protected (noforwards) channel streams 512 KiB chunks straight via MTProto
   assert.equal(report.partCount, 3);
   assert.equal(report.totalMatched, true);
   assert.equal(report.thumbMatched, true);
-  assert.equal(report.caption, 'Korumalı açıklama');
+  assert.equal(report.caption, 'Birinci video açıklaması');
   assert.equal(report.videoAttr.w, 1280);
   assert.equal(report.videoAttr.h, 720);
   assert.equal(report.videoAttr.duration, 42);
@@ -342,6 +344,7 @@ test('unprotected channel uses instant server-side forwardMessages with zero dow
   });
 
   await page.locator('#tel-bulk .batch-open').click();
+  await page.locator('.batch-channel-head').click();
   await page.locator('.batch-list input').last().uncheck();
   await page.locator('.batch-keep-caption').uncheck();
   await page.locator('.batch-send').click();

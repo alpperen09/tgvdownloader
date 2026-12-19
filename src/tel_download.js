@@ -2726,31 +2726,34 @@
           <div class="batch-list"></div>
           <p class="batch-empty" data-i18n="empty"></p>
           <div class="tel-limits"></div>
-          <div class="batch-channel">
-            <div class="batch-channel-head">
+          <details class="batch-channel">
+            <summary class="batch-channel-head">
               <span class="batch-channel-title" data-i18n="target"></span>
+              <span class="batch-channel-summary"></span>
               <span class="batch-channel-mode"></span>
-            </div>
-            <div class="batch-channel-webk">
-              <div class="batch-channel-row">
-                <select class="batch-channel-select"></select>
-                <button type="button" class="batch-channel-current" data-i18n="useCurrent"></button>
-                <button type="button" class="batch-channel-refresh">↻</button>
-                <button type="button" class="batch-channel-manual-btn">@</button>
+            </summary>
+            <div class="batch-channel-body">
+              <div class="batch-channel-webk">
+                <div class="batch-channel-row">
+                  <select class="batch-channel-select"></select>
+                  <button type="button" class="batch-channel-current" data-i18n="useCurrent"></button>
+                  <button type="button" class="batch-channel-refresh">↻</button>
+                  <button type="button" class="batch-channel-manual-btn">@</button>
+                </div>
+                <div class="batch-channel-manual" hidden>
+                  <input type="text" class="batch-channel-input" autocomplete="off" spellcheck="false">
+                  <button type="button" class="batch-channel-apply" data-i18n="setTarget"></button>
+                </div>
               </div>
-              <div class="batch-channel-manual" hidden>
-                <input type="text" class="batch-channel-input" autocomplete="off" spellcheck="false">
-                <button type="button" class="batch-channel-apply" data-i18n="setTarget"></button>
+              <div class="batch-channel-bot" hidden>
+                <span class="batch-channel-bot-text"></span>
               </div>
+              <label class="batch-caption">
+                <input type="checkbox" class="batch-keep-caption" checked>
+                <span data-i18n="keepCaption"></span>
+              </label>
             </div>
-            <div class="batch-channel-bot" hidden>
-              <span class="batch-channel-bot-text"></span>
-            </div>
-            <label class="batch-caption">
-              <input type="checkbox" class="batch-keep-caption" checked>
-              <span data-i18n="keepCaption"></span>
-            </label>
-          </div>
+          </details>
           <p class="batch-error" role="alert" hidden></p>
           <div class="batch-actions">
             <button type="button" class="batch-clear"></button>
@@ -2775,6 +2778,7 @@
     const stop = el(".batch-stop"), close = el(".batch-close"), error = el(".batch-choose .batch-error");
     const label = el(".batch-label"), selectionError = el(".selection-error");
     const clear = el(".batch-clear");
+    const channelDetails = el(".batch-channel"), channelSummary = el(".batch-channel-summary");
     const channelModeBadge = el(".batch-channel-mode");
     const channelWebKBox = el(".batch-channel-webk"), channelBotBox = el(".batch-channel-bot");
     const channelBotText = el(".batch-channel-bot-text");
@@ -2830,6 +2834,7 @@
       const targetName = botMode
         ? (channelConfig.botConfigured ? (channelConfig.botLabel || channelConfig.botChatId) : "")
         : (channelConfig.webkTarget?.title || (channelConfig.webkTarget?.username ? "@" + channelConfig.webkTarget.username : ""));
+      channelSummary.textContent = targetName || text("targetNone");
       sendSelected.title = targetName ? `${text("sendSelected")} → ${targetName}` : text("sendSelected");
       sendBtn.title = targetName ? `${text("send")} → ${targetName}` : text("send");
     };
@@ -3210,6 +3215,7 @@
             throw downloadError("errorWebKSession");
           }
           if (!target || !Number.isSafeInteger(Number(target.peerId)) || !Number(target.peerId)) {
+            if (!native) channelDetails.open = true;
             throw downloadError("errorChannelMissing");
           }
         } else {
@@ -3537,14 +3543,24 @@
       background: #fff; color: #135491; font-variant-numeric: tabular-nums;
     }
     #tel-bulk .batch-channel {
-      margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tel-line);
-      display: flex; flex-direction: column; gap: 6px;
+      margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--tel-line);
     }
-    #tel-bulk .batch-channel-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--tel-muted); }
-    #tel-bulk .batch-channel-title { font-weight: 600; }
+    #tel-bulk .batch-channel-head {
+      display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tel-muted);
+      cursor: pointer; list-style: none; user-select: none; min-height: 22px;
+    }
+    #tel-bulk .batch-channel-head::-webkit-details-marker { display: none; }
+    #tel-bulk .batch-channel-head::before { content: "▸"; font-size: 11px; flex: none; }
+    #tel-bulk .batch-channel[open] .batch-channel-head::before { content: "▾"; }
+    #tel-bulk .batch-channel-title { font-weight: 600; flex: none; }
+    #tel-bulk .batch-channel-summary {
+      flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      color: var(--tel-fg); text-align: end;
+    }
     #tel-bulk .batch-channel-mode {
-      padding: 1px 7px; border-radius: 8px; background: var(--tel-track); color: var(--tel-fg); font-size: 11px; font-weight: 600;
+      padding: 1px 6px; border-radius: 8px; background: var(--tel-track); color: var(--tel-fg); font-size: 11px; font-weight: 600; flex: none;
     }
+    #tel-bulk .batch-channel-body { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
     #tel-bulk .batch-channel-row, #tel-bulk .batch-channel-manual { display: flex; align-items: center; gap: 4px; }
     #tel-bulk .batch-channel-select, #tel-bulk .batch-channel-input {
       flex: 1; min-width: 0; min-height: 30px; font: inherit; font-size: 12px;
@@ -3559,12 +3575,13 @@
     #tel-bulk .batch-caption { font-size: 12px; color: var(--tel-muted); gap: 6px; }
     #tel-bulk .batch-caption input[type=checkbox] { width: 14px; height: 14px; }
     #tel-bulk-picker {
-      display: flex; flex-direction: column; width: 100%; padding: 10px 14px 14px;
+      display: flex; flex-direction: column; width: 100%; min-height: 0; max-height: inherit; padding: 10px 14px 12px;
       border: 1px solid var(--tel-line); border-radius: inherit; overflow-y: auto; overscroll-behavior: contain;
     }
-    #tel-bulk .batch-choose { display: flex; flex-direction: column; min-height: 0; }
+    #tel-bulk .batch-choose { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
     #tel-bulk .batch-choose > :not(.batch-list), #tel-bulk header { flex: none; }
-    #tel-bulk .batch-list:not(:empty) { min-height: 56px; }
+    #tel-bulk .batch-list { flex: 1 1 auto; min-height: 0; max-height: min(330px, 38dvh); overflow-y: auto; overscroll-behavior: contain; }
+    #tel-bulk .batch-list:not(:empty) { min-height: 44px; }
     #tel-bulk header, #tel-bulk .batch-summary, #tel-bulk .batch-actions {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px;
     }
@@ -3578,16 +3595,22 @@
       all: revert; display: inline-block !important; position: static !important; opacity: 1 !important;
       flex: none; width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #1466b0;
     }
-    #tel-bulk .batch-list { max-height: min(330px, 38dvh); overflow-y: auto; overscroll-behavior: contain; }
     #tel-bulk .batch-row { padding: 10px 3px; border-top: 1px solid var(--tel-line); cursor: default; }
     #tel-bulk .batch-index, #tel-bulk .batch-count, #tel-bulk small { color: var(--tel-muted); font-size: 12px; }
     #tel-bulk .batch-name { min-width: 0; }
     #tel-bulk .batch-name > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #tel-bulk .batch-name b { font-weight: 550; }
     #tel-bulk .batch-empty { text-align: center; padding: 16px 0; background: var(--tel-track); border-radius: 10px; }
-    #tel-bulk .batch-actions { margin-top: 10px; gap: 6px; }
-    #tel-bulk .batch-actions .batch-folder, #tel-bulk .batch-actions .batch-send { flex: 1; white-space: nowrap; }
+    #tel-bulk .batch-actions { margin-top: 8px; gap: 6px; flex-wrap: nowrap; }
+    #tel-bulk .batch-actions .batch-folder, #tel-bulk .batch-actions .batch-send { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 8px; }
     #tel-bulk .batch-actions .batch-clear { flex: none; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) #tel-bulk-picker { padding: 7px 12px 9px; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .batch-hint,
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .batch-summary { margin: 2px 0; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .tel-limits { margin-top: 4px; padding-top: 4px; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .batch-channel { margin-top: 4px; padding-top: 4px; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .batch-actions { margin-top: 5px; }
+    #tel-bulk:has(+ #tel-downloader-progress-bar-container:not([hidden])) .batch-list:not(:empty) { min-height: 32px; }
     #tel-bulk .selection-error { background: var(--tel-bg); border: 1px solid var(--tel-line); border-radius: 10px; box-shadow: 0 4px 16px #0003; }
     #tel-downloader-progress-bar-container .tel-clear { font-size: 12px; padding-inline: 4px; }
     #tel-bulk .batch-stop, #tel-bulk .batch-error, #tel-bulk .selection-error { color: var(--tel-error); }
