@@ -67,7 +67,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
   // Popup-only Bot API verification.
   if (message?.type === "testBotConfig" && sender.url === chrome.runtime.getURL("popup.html")) {
-    const isTr = String(chrome.i18n?.getUILanguage?.() || navigator.language || "").toLowerCase().startsWith("tr");
+    const langRaw = message.lang || chrome.i18n?.getUILanguage?.() || navigator.language || "";
+    const isTr = String(langRaw).toLowerCase().startsWith("tr");
     const token = String(message.botToken || "").trim();
     const chatId = String(message.botChatId || "").trim();
     const apiBase = normalizeApiBase(message.botApiBase);

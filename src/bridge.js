@@ -24,6 +24,7 @@
       botLabel: String(cfg.botLabel || cfg.botChatId || "").trim(),
       botCustomApi: Boolean(apiBase && !/^https:\/\/api\.telegram\.org\/?$/i.test(apiBase)),
       keepCaption: cfg.keepCaption !== false,
+      language: (cfg.language === "tr" || cfg.language === "en") ? cfg.language : "auto",
       webkTarget: target,
     };
   };

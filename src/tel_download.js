@@ -317,8 +317,11 @@
     }
     return Object.hasOwn(UI_LANGUAGES, parts[0]) ? parts[0] : null;
   };
+  let languageOverride = "auto";
   const resolveLanguage = () =>
-    (navigator.languages || [navigator.language]).map(matchLanguage).find(Boolean) || "en";
+    (languageOverride !== "auto" && Object.hasOwn(UI_LANGUAGES, languageOverride))
+      ? languageOverride
+      : ((navigator.languages || [navigator.language]).map(matchLanguage).find(Boolean) || "en");
   let uiLanguage = resolveLanguage();
   const translate = (language, key, params = {}) =>
     (UI_MESSAGES[language]?.[key] ?? UI_MESSAGES.en[key] ?? key).replace(
@@ -760,6 +763,7 @@
     webkTarget: null,
   };
   let onChannelConfigChange = null;
+  let onLanguageOverrideChange = null;
   try {
     const savedMode = localStorage.getItem(settingKey("send-mode"));
     if (savedMode === "webk" || savedMode === "bot") channelConfig.mode = savedMode;
@@ -784,6 +788,12 @@
     if (typeof detail.botCustomApi === "boolean") channelConfig.botCustomApi = detail.botCustomApi;
     if (typeof detail.keepCaption === "boolean") channelConfig.keepCaption = detail.keepCaption;
     if ("webkTarget" in detail) channelConfig.webkTarget = detail.webkTarget || null;
+    if (detail.language === "auto" || (typeof detail.language === "string" && Object.hasOwn(UI_LANGUAGES, detail.language))) {
+      if (languageOverride !== detail.language) {
+        languageOverride = detail.language;
+        onLanguageOverrideChange?.();
+      }
+    }
     onChannelConfigChange?.();
   };
   let configBridgePort = null;
@@ -3457,6 +3467,7 @@
     });
   };
   window.addEventListener("languagechange", refreshLanguage);
+  onLanguageOverrideChange = refreshLanguage;
   panel.querySelector(".tel-panel-toggle").onclick = () => {
     const list = panel.querySelector(".tel-task-list");
     list.hidden = !list.hidden;

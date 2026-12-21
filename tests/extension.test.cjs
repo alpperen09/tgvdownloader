@@ -225,3 +225,30 @@ test('unrelated sites and HTTP get no panel, and the toolbar offers a Telegram l
   assert.equal(await p.locator('#bot-save').textContent(), 'Save & test');
   await p.close();
 });
+
+test('popup manual language switcher overrides browser language and syncs live to Telegram Web', async () => {
+  await page.unrouteAll();
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: mock }));
+  await page.goto('https://web.telegram.org/k/');
+  await page.waitForSelector('#tel-bulk .batch-badge[data-ready="2"]');
+  assert.equal(await page.locator('#tel-bulk').getAttribute('lang'), 'tr');
+
+  const p = await popup();
+  assert.equal(await p.locator('#ui-language').inputValue(), 'auto');
+  assert.equal(await p.locator('#heading').innerText(), '2 video bulundu');
+
+  // Switch manually to English from popup; both popup and open Telegram Web tab update live.
+  await p.locator('#ui-language').selectOption('en');
+  assert.equal(await p.evaluate(() => document.documentElement.lang), 'en');
+  assert.equal(await p.locator('#heading').innerText(), '2 video(s) found');
+  await page.waitForFunction(() => document.getElementById('tel-bulk')?.getAttribute('lang') === 'en');
+  assert.equal(await page.locator('#tel-bulk .batch-label').innerText(), 'Batch videos');
+
+  // Switch back to Auto (Browser); returns to tr-TR browser locale live.
+  await p.locator('#ui-language').selectOption('auto');
+  assert.equal(await p.evaluate(() => document.documentElement.lang), 'tr');
+  assert.equal(await p.locator('#heading').innerText(), '2 video bulundu');
+  await page.waitForFunction(() => document.getElementById('tel-bulk')?.getAttribute('lang') === 'tr');
+  assert.equal(await page.locator('#tel-bulk .batch-label').innerText(), 'Toplu video');
+  await p.close();
+});

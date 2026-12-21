@@ -22,6 +22,8 @@
       botSave: "Save & test",
       botClear: "Clear",
       keepCaption: "Keep original video caption",
+      languageLabel: "Language",
+      langAuto: "Auto (Browser)",
       connected: "Connected to Telegram Web",
       waitingConnection: "Waiting for connection",
       openTelegramHeading: "Open Telegram Web",
@@ -68,6 +70,8 @@
       botSave: "Kaydet ve test et",
       botClear: "Temizle",
       keepCaption: "Orijinal video açıklamasını (caption) koru",
+      languageLabel: "Dil / Language",
+      langAuto: "Otomatik (Tarayıcı)",
       connected: "Telegram Web’e bağlı",
       waitingConnection: "Bağlantı bekleniyor",
       openTelegramHeading: "Telegram Web’i açın",
@@ -98,7 +102,7 @@
     },
   };
 
-  const resolveLocale = () => {
+  const resolveBrowserLocale = () => {
     const candidates = [
       ...(Array.isArray(navigator.languages) ? navigator.languages : []),
       navigator.language,
@@ -110,6 +114,13 @@
       if (base === "en") return "en";
     }
     return "en";
+  };
+
+  let config = { mode: "webk", keepCaption: true, language: "auto", botToken: "", botChatId: "", botLabel: "", botApiBase: "", webkTarget: null };
+  const normalizeLanguagePref = value => (value === "tr" || value === "en") ? value : "auto";
+  const resolveLocale = () => {
+    const pref = normalizeLanguagePref(config.language);
+    return pref === "auto" ? resolveBrowserLocale() : pref;
   };
 
   let locale = resolveLocale();
@@ -165,7 +176,12 @@
     el("help").textContent = help;
   }
 
-  let config = { mode: "webk", keepCaption: true, botToken: "", botChatId: "", botLabel: "", botApiBase: "", webkTarget: null };
+  const refreshLocaleUI = () => {
+    locale = resolveLocale();
+    applyStaticLocale();
+    renderConfig();
+    if (lastStatusData !== undefined) show(lastStatusData);
+  };
 
   const setFeedback = (text, kind = "") => {
     const node = el("bot-feedback");
@@ -177,6 +193,7 @@
   const renderConfig = () => {
     const mode = config.mode === "bot" ? "bot" : "webk";
     el("send-mode").value = mode;
+    el("ui-language").value = normalizeLanguagePref(config.language);
     el("bot-fields").hidden = mode !== "bot";
     el("webk-note").hidden = mode !== "webk";
     el("keep-caption").checked = config.keepCaption !== false;
@@ -200,23 +217,22 @@
   const saveConfig = async patch => {
     config = { ...config, ...patch };
     await chrome.storage.local.set({ [STORAGE_KEY]: config });
-    renderConfig();
+    refreshLocaleUI();
   };
 
   const loadConfig = async () => {
     try {
       const data = await chrome.storage.local.get(STORAGE_KEY);
-      config = { mode: "webk", keepCaption: true, ...(data[STORAGE_KEY] || {}) };
+      config = { mode: "webk", keepCaption: true, language: "auto", ...(data[STORAGE_KEY] || {}) };
     } catch { /* Keep defaults. */ }
-    renderConfig();
+    refreshLocaleUI();
   };
 
-  window.addEventListener("languagechange", () => {
-    locale = resolveLocale();
-    applyStaticLocale();
-    renderConfig();
-    if (lastStatusData !== undefined) show(lastStatusData);
-  });
+  window.addEventListener("languagechange", refreshLocaleUI);
+
+  el("ui-language").onchange = () => {
+    saveConfig({ language: normalizeLanguagePref(el("ui-language").value) });
+  };
 
   el("send-mode").onchange = () => {
     setFeedback("");
@@ -268,6 +284,7 @@
         botToken,
         botChatId,
         botApiBase,
+        lang: locale,
       });
       if (!res?.ok) {
         setFeedback(res?.error || t("botVerifyFailed"), "err");
@@ -291,8 +308,8 @@
 
   chrome.storage?.onChanged?.addListener((changes, area) => {
     if (area === "local" && changes[STORAGE_KEY]) {
-      config = { mode: "webk", keepCaption: true, ...(changes[STORAGE_KEY].newValue || {}) };
-      renderConfig();
+      config = { mode: "webk", keepCaption: true, language: "auto", ...(changes[STORAGE_KEY].newValue || {}) };
+      refreshLocaleUI();
     }
   });
 
