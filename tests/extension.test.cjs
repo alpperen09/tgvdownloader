@@ -36,7 +36,10 @@ const popup = async () => {
   const p = await context.newPage();
   await page.bringToFront();
   await p.goto(popupUrl);
-  await p.waitForFunction(() => document.getElementById('status').textContent !== 'Bağlantı kontrol ediliyor');
+  await p.waitForFunction(() => {
+    const text = document.getElementById('status').textContent;
+    return text !== 'Bağlantı kontrol ediliyor' && text !== 'Checking connection';
+  });
   return p;
 };
 
@@ -211,5 +214,14 @@ test('unrelated sites and HTTP get no panel, and the toolbar offers a Telegram l
   const p = await popup();
   assert.ok(await p.locator('#launch').isVisible());
   assert.ok(await p.locator('#open').isHidden());
+  assert.equal(await p.locator('#heading').innerText(), 'Telegram Web’i açın');
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] });
+    window.dispatchEvent(new Event('languagechange'));
+  });
+  assert.equal(await p.evaluate(() => document.documentElement.lang), 'en');
+  assert.equal(await p.locator('#heading').innerText(), 'Open Telegram Web');
+  assert.equal(await p.locator('#channel-config summary span').innerText(), 'Channel sending settings');
+  assert.equal(await p.locator('#bot-save').textContent(), 'Save & test');
   await p.close();
 });

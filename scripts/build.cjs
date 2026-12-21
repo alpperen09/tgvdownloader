@@ -12,6 +12,7 @@ const files = [
   'manifest.json', manifest.background.service_worker, ...Object.values(manifest.icons),
   ...manifest.content_scripts.flatMap(script => script.js),
   manifest.action.default_popup, 'popup.js', 'popup.css',
+  '_locales/en/messages.json', '_locales/tr/messages.json',
 ];
 for (const file of files) {
   const target = path.join(out, file);

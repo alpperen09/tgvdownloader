@@ -2,34 +2,164 @@
   const STORAGE_KEY = "channelConfig";
   const DEFAULT_API = "https://api.telegram.org";
   const el = id => document.getElementById(id);
-  el("version").textContent = "v" + chrome.runtime.getManifest().version;
 
+  const MESSAGES = {
+    en: {
+      checkingConnection: "Checking connection",
+      checkingTab: "Checking the current tab.",
+      openBulkPanel: "Open batch video panel",
+      openWebK: "Open Telegram Web K ↗",
+      tabChangedError: "Tab changed. Reload Telegram Web and try again.",
+      channelSettings: "Channel sending settings",
+      sendMethod: "Sending method",
+      modeWebK: "Telegram Web K session (2 GB / 4 GB)",
+      modeBot: "Telegram Bot API (Web K & Web A)",
+      botToken: "Bot Token",
+      botChat: "Channel ID or @username",
+      botChatPlaceholder: "@mychannel or -1001234567890",
+      botApiUrl: "Bot API URL (optional)",
+      botLimitNote: "Standard Bot API supports up to 50 MB. Add the bot as an administrator to your channel.",
+      botSave: "Save & test",
+      botClear: "Clear",
+      keepCaption: "Keep original video caption",
+      connected: "Connected to Telegram Web",
+      waitingConnection: "Waiting for connection",
+      openTelegramHeading: "Open Telegram Web",
+      openTelegramHelp: "If Telegram is already open, reload the tab after installation. Disable any older userscript version.",
+      chooseChannelHeading: "Select a channel",
+      chooseChannelHelp: "Click a channel name and open the Media tab. Videos are listed automatically.",
+      batchDone: "Transfer complete",
+      batchRunning: "Transfer in progress",
+      batchHelp: "{done} / {total} files processed. View details in the Telegram page panel.",
+      selectedHeading: "{count} video(s) selected",
+      selectedHelp: "Use the buttons on the Telegram page to download or send to your channel.",
+      bulkTitle: "Batch videos",
+      foundHeading: "{found} video(s) found",
+      foundNullHelp: "Select videos in chat or open the channel’s Media tab.",
+      foundReadyHelp: "{ready} video(s) ready to select. Scroll the gallery to find older videos.",
+      pickerOpenSuffix: " Selection panel is open.",
+      webkSavedNote: "Saved target channel: {label}. You can change it from the Batch videos panel on Telegram.",
+      webkDefaultNote: "Select your target channel from the Batch videos panel on Telegram Web K. No bot required; your account limit (2 GB / 4 GB) applies.",
+      botNotSet: "Bot (not set)",
+      botCleared: "Bot settings cleared.",
+      botMissingFields: "Enter both Bot Token and Channel ID.",
+      botInvalidApi: "Custom Bot API URL can only be http://localhost or http://127.0.0.1.",
+      botPermissionDenied: "Access permission for the local Bot API URL was not granted.",
+      botTesting: "Testing connection…",
+      botVerifyFailed: "Could not verify connection.",
+      botSaved: "Saved: {bot}{target}",
+      connectionError: "Connection error.",
+    },
+    tr: {
+      checkingConnection: "Bağlantı kontrol ediliyor",
+      checkingTab: "Geçerli sekme kontrol ediliyor.",
+      openBulkPanel: "Toplu video panelini aç",
+      openWebK: "Telegram Web K’yi aç ↗",
+      tabChangedError: "Sekme değişti. Telegram Web’i yenileyip tekrar deneyin.",
+      channelSettings: "Kanala gönderme ayarları",
+      sendMethod: "Gönderim yöntemi",
+      modeWebK: "Telegram Web K oturumu (2 GB / 4 GB)",
+      modeBot: "Telegram Bot API (Web K & Web A)",
+      botToken: "Bot Token",
+      botChat: "Kanal ID veya @kullaniciadi",
+      botChatPlaceholder: "@benimkanalim veya -1001234567890",
+      botApiUrl: "Bot API adresi (isteğe bağlı)",
+      botLimitNote: "Standart Bot API en fazla 50 MB destekler. Botu kanala yönetici olarak ekleyin.",
+      botSave: "Kaydet ve test et",
+      botClear: "Temizle",
+      keepCaption: "Orijinal video açıklamasını (caption) koru",
+      connected: "Telegram Web’e bağlı",
+      waitingConnection: "Bağlantı bekleniyor",
+      openTelegramHeading: "Telegram Web’i açın",
+      openTelegramHelp: "Telegram zaten açıksa kurulumdan sonra sekmeyi yenileyin. Eski Toplu Video betiği açıksa kapatın.",
+      chooseChannelHeading: "Bir kanal seçin",
+      chooseChannelHelp: "Kanal adına tıklayıp Medya sekmesini açın. Videolar otomatik olarak listelenir.",
+      batchDone: "İşlem tamamlandı",
+      batchRunning: "İşlem sürüyor",
+      batchHelp: "{done} / {total} dosya işlendi. Ayrıntıları Telegram’daki panelde görebilirsiniz.",
+      selectedHeading: "{count} video seçildi",
+      selectedHelp: "İndirmek veya kanala göndermek için Telegram sayfasındaki düğmeleri kullanın.",
+      bulkTitle: "Toplu video",
+      foundHeading: "{found} video bulundu",
+      foundNullHelp: "Sohbetteki videoları seçin veya kanalın Medya sekmesini açın.",
+      foundReadyHelp: "{ready} video seçime hazır. Daha eski videoları bulmak için galeriyi kaydırın.",
+      pickerOpenSuffix: " Seçim paneli açık.",
+      webkSavedNote: "Kayıtlı hedef kanal: {label}. Telegram sayfasındaki Toplu video panelinden değiştirebilirsiniz.",
+      webkDefaultNote: "Hedef kanalı Telegram Web K sayfasındaki Toplu video panelinden seçin. Bot gerekmez; hesabınızın dosya limiti (2 GB / 4 GB) geçerlidir.",
+      botNotSet: "Bot (ayarlanmadı)",
+      botCleared: "Bot ayarları temizlendi.",
+      botMissingFields: "Bot Token ve Kanal ID girin.",
+      botInvalidApi: "Özel Bot API adresi yalnızca http://localhost veya http://127.0.0.1 olabilir.",
+      botPermissionDenied: "Yerel Bot API adresi için erişim izni verilmedi.",
+      botTesting: "Bağlantı test ediliyor…",
+      botVerifyFailed: "Bağlantı doğrulanamadı.",
+      botSaved: "Kaydedildi: {bot}{target}",
+      connectionError: "Bağlantı hatası.",
+    },
+  };
+
+  const resolveLocale = () => {
+    const candidates = [
+      ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+      navigator.language,
+      chrome.i18n?.getUILanguage?.(),
+    ].filter(Boolean);
+    for (const tag of candidates) {
+      const base = String(tag).toLowerCase().replace(/_/g, "-").split("-")[0];
+      if (base === "tr") return "tr";
+      if (base === "en") return "en";
+    }
+    return "en";
+  };
+
+  let locale = resolveLocale();
+  const t = (key, params = {}) =>
+    (MESSAGES[locale]?.[key] ?? MESSAGES.en[key] ?? key).replace(
+      /\{(\w+)\}/g,
+      (placeholder, name) => Object.hasOwn(params, name) ? String(params[name]) : placeholder
+    );
+
+  const applyStaticLocale = () => {
+    document.documentElement.lang = locale;
+    document.querySelectorAll("[data-i18n]").forEach(node => {
+      node.textContent = t(node.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(node => {
+      node.placeholder = t(node.dataset.i18nPlaceholder);
+    });
+  };
+
+  el("version").textContent = "v" + chrome.runtime.getManifest().version;
+  applyStaticLocale();
+
+  let lastStatusData;
   function show(data) {
+    lastStatusData = data;
     const connected = data && data.state !== "unavailable";
     const status = el("status");
     status.classList.toggle("live", !!connected);
-    status.textContent = connected ? "Telegram Web’e bağlı" : "Bağlantı bekleniyor";
+    status.textContent = connected ? t("connected") : t("waitingConnection");
     el("launch").hidden = !!connected;
     el("open").hidden = data?.state !== "ready";
     let title, help;
     if (!connected) {
-      title = "Telegram Web’i açın";
-      help = "Telegram zaten açıksa kurulumdan sonra sekmeyi yenileyin. Eski Toplu Video betiği açıksa kapatın.";
+      title = t("openTelegramHeading");
+      help = t("openTelegramHelp");
     } else if (data.state === "idle") {
-      title = "Bir kanal seçin";
-      help = "Kanal adına tıklayıp Medya sekmesini açın. Videolar otomatik olarak listelenir.";
+      title = t("chooseChannelHeading");
+      help = t("chooseChannelHelp");
     } else if (data.state === "batch") {
-      title = data.done === data.total ? "İşlem tamamlandı" : "İşlem sürüyor";
-      help = `${data.done} / ${data.total} dosya işlendi. Ayrıntıları Telegram’daki panelde görebilirsiniz.`;
+      title = data.done === data.total ? t("batchDone") : t("batchRunning");
+      help = t("batchHelp", { done: data.done, total: data.total });
     } else if (data.state === "selected") {
-      title = `${data.found} video seçildi`;
-      help = "İndirmek veya kanala göndermek için Telegram sayfasındaki düğmeleri kullanın.";
+      title = t("selectedHeading", { count: data.found });
+      help = t("selectedHelp");
     } else {
-      title = data.found === null ? "Toplu video" : `${data.found} video bulundu`;
+      title = data.found === null ? t("bulkTitle") : t("foundHeading", { found: data.found });
       help = data.found === null
-        ? "Sohbetteki videoları seçin veya kanalın Medya sekmesini açın."
-        : `${data.ready} video seçime hazır. Daha eski videoları bulmak için galeriyi kaydırın.`;
-      if (data.state === "open") help += " Seçim paneli açık.";
+        ? t("foundNullHelp")
+        : t("foundReadyHelp", { ready: data.ready });
+      if (data.state === "open") help += t("pickerOpenSuffix");
     }
     el("heading").textContent = title;
     el("help").textContent = help;
@@ -58,12 +188,12 @@
       const target = config.webkTarget;
       const label = target?.title || (target?.username ? "@" + target.username : target?.peerId ? String(target.peerId) : "");
       el("webk-note").textContent = label
-        ? `Kayıtlı hedef kanal: ${label}. Telegram sayfasındaki Toplu video panelinden değiştirebilirsiniz.`
-        : "Hedef kanalı Telegram Web K sayfasındaki Toplu video panelinden seçin. Bot gerekmez; hesabınızın dosya limiti (2 GB / 4 GB) geçerlidir.";
+        ? t("webkSavedNote", { label })
+        : t("webkDefaultNote");
       el("channel-summary").textContent = label || "Web K";
     } else {
       const configured = Boolean(config.botToken && config.botChatId);
-      el("channel-summary").textContent = configured ? `Bot · ${config.botLabel || config.botChatId}` : "Bot (ayarlanmadı)";
+      el("channel-summary").textContent = configured ? `Bot · ${config.botLabel || config.botChatId}` : t("botNotSet");
     }
   };
 
@@ -81,6 +211,13 @@
     renderConfig();
   };
 
+  window.addEventListener("languagechange", () => {
+    locale = resolveLocale();
+    applyStaticLocale();
+    renderConfig();
+    if (lastStatusData !== undefined) show(lastStatusData);
+  });
+
   el("send-mode").onchange = () => {
     setFeedback("");
     saveConfig({ mode: el("send-mode").value === "bot" ? "bot" : "webk" });
@@ -93,7 +230,7 @@
   el("bot-clear").onclick = async () => {
     setFeedback("");
     await saveConfig({ botToken: "", botChatId: "", botLabel: "", botApiBase: "" });
-    setFeedback("Bot ayarları temizlendi.", "ok");
+    setFeedback(t("botCleared"), "ok");
   };
 
   el("bot-save").onclick = async () => {
@@ -101,7 +238,7 @@
     const botChatId = el("bot-chat").value.trim();
     const botApiBase = el("bot-api").value.trim().replace(/\/+$/, "");
     if (!botToken || !botChatId) {
-      setFeedback("Bot Token ve Kanal ID girin.", "err");
+      setFeedback(t("botMissingFields"), "err");
       return;
     }
     if (botApiBase && botApiBase !== DEFAULT_API) {
@@ -113,18 +250,18 @@
         }
         origin = parsed.origin + "/*";
       } catch {
-        setFeedback("Özel Bot API adresi yalnızca http://localhost veya http://127.0.0.1 olabilir.", "err");
+        setFeedback(t("botInvalidApi"), "err");
         return;
       }
       const granted = await chrome.permissions.request({ origins: [origin] }).catch(() => false);
       if (!granted) {
-        setFeedback("Yerel Bot API adresi için erişim izni verilmedi.", "err");
+        setFeedback(t("botPermissionDenied"), "err");
         return;
       }
     }
     const saveBtn = el("bot-save");
     saveBtn.disabled = true;
-    setFeedback("Bağlantı test ediliyor…");
+    setFeedback(t("botTesting"));
     try {
       const res = await chrome.runtime.sendMessage({
         type: "testBotConfig",
@@ -133,7 +270,7 @@
         botApiBase,
       });
       if (!res?.ok) {
-        setFeedback(res?.error || "Bağlantı doğrulanamadı.", "err");
+        setFeedback(res?.error || t("botVerifyFailed"), "err");
         return;
       }
       await saveConfig({
@@ -144,9 +281,9 @@
         botApiBase,
       });
       const botName = res.botUsername ? `@${res.botUsername} → ` : "";
-      setFeedback(`Kaydedildi: ${botName}${res.chatTitle || botChatId}`, "ok");
+      setFeedback(t("botSaved", { bot: botName, target: res.chatTitle || botChatId }), "ok");
     } catch (error) {
-      setFeedback(error.message || "Bağlantı hatası.", "err");
+      setFeedback(error.message || t("connectionError"), "err");
     } finally {
       saveBtn.disabled = false;
     }

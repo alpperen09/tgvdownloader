@@ -67,15 +67,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 
   // Popup-only Bot API verification.
   if (message?.type === "testBotConfig" && sender.url === chrome.runtime.getURL("popup.html")) {
+    const isTr = String(chrome.i18n?.getUILanguage?.() || navigator.language || "").toLowerCase().startsWith("tr");
     const token = String(message.botToken || "").trim();
     const chatId = String(message.botChatId || "").trim();
     const apiBase = normalizeApiBase(message.botApiBase);
     if (!token || !chatId) {
-      reply({ error: "Bot Token ve Kanal ID gerekli." });
+      reply({ error: isTr ? "Bot Token ve Kanal ID gerekli." : "Bot Token and Channel ID are required." });
       return;
     }
     if (!apiBase) {
-      reply({ error: "Geçersiz Bot API adresi. Varsayılan https://api.telegram.org veya localhost kullanın." });
+      reply({ error: isTr
+        ? "Geçersiz Bot API adresi. Varsayılan https://api.telegram.org veya localhost kullanın."
+        : "Invalid Bot API URL. Use default https://api.telegram.org or localhost." });
       return;
     }
     (async () => {

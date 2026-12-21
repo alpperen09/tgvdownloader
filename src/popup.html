@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,50 +15,50 @@
     </header>
     <main>
       <section role="status" aria-live="polite">
-        <span id="status">Bağlantı kontrol ediliyor</span>
+        <span id="status" data-i18n="checkingConnection">Checking connection</span>
         <h1 id="heading">Telegram Web</h1>
-        <p id="help">Geçerli sekme kontrol ediliyor.</p>
+        <p id="help" data-i18n="checkingTab">Checking the current tab.</p>
       </section>
-      <button type="button" id="open" hidden>Toplu video panelini aç</button>
-      <a id="launch" href="https://web.telegram.org/k/" target="_blank" rel="noopener noreferrer" hidden>Telegram Web K’yi aç ↗</a>
-      <p id="error" role="alert" hidden>Sekme değişti. Telegram Web’i yenileyip tekrar deneyin.</p>
+      <button type="button" id="open" data-i18n="openBulkPanel" hidden>Open batch video panel</button>
+      <a id="launch" href="https://web.telegram.org/k/" target="_blank" rel="noopener noreferrer" data-i18n="openWebK" hidden>Open Telegram Web K ↗</a>
+      <p id="error" role="alert" data-i18n="tabChangedError" hidden>Tab changed. Reload Telegram Web and try again.</p>
       <details id="channel-config">
         <summary>
-          <span>Kanala gönderme ayarları</span>
+          <span data-i18n="channelSettings">Channel sending settings</span>
           <small id="channel-summary">Web K</small>
         </summary>
         <div class="channel-body">
           <label class="field">
-            <span>Gönderim yöntemi</span>
+            <span data-i18n="sendMethod">Sending method</span>
             <select id="send-mode">
-              <option value="webk">Telegram Web K oturumu (2 GB / 4 GB)</option>
-              <option value="bot">Telegram Bot API (Web K &amp; Web A)</option>
+              <option value="webk" data-i18n="modeWebK">Telegram Web K session (2 GB / 4 GB)</option>
+              <option value="bot" data-i18n="modeBot">Telegram Bot API (Web K &amp; Web A)</option>
             </select>
           </label>
           <p id="webk-note" class="note"></p>
           <div id="bot-fields" hidden>
             <label class="field">
-              <span>Bot Token</span>
+              <span data-i18n="botToken">Bot Token</span>
               <input id="bot-token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH...">
             </label>
             <label class="field">
-              <span>Kanal ID veya @kullaniciadi</span>
-              <input id="bot-chat" type="text" autocomplete="off" spellcheck="false" placeholder="@benimkanalim veya -1001234567890">
+              <span data-i18n="botChat">Channel ID or @username</span>
+              <input id="bot-chat" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="botChatPlaceholder" placeholder="@mychannel or -1001234567890">
             </label>
             <label class="field">
-              <span>Bot API adresi (isteğe bağlı)</span>
+              <span data-i18n="botApiUrl">Bot API URL (optional)</span>
               <input id="bot-api" type="url" autocomplete="off" spellcheck="false" placeholder="https://api.telegram.org">
             </label>
-            <p class="note">Standart Bot API en fazla 50 MB destekler. Botu kanala yönetici olarak ekleyin.</p>
+            <p class="note" data-i18n="botLimitNote">Standard Bot API supports up to 50 MB. Add the bot as an administrator to your channel.</p>
             <div class="bot-actions">
-              <button type="button" id="bot-save">Kaydet ve test et</button>
-              <button type="button" id="bot-clear" class="secondary">Temizle</button>
+              <button type="button" id="bot-save" data-i18n="botSave">Save &amp; test</button>
+              <button type="button" id="bot-clear" class="secondary" data-i18n="botClear">Clear</button>
             </div>
             <p id="bot-feedback" role="status" aria-live="polite" hidden></p>
           </div>
           <label class="check">
             <input type="checkbox" id="keep-caption" checked>
-            <span>Orijinal video açıklamasını (caption) koru</span>
+            <span data-i18n="keepCaption">Keep original video caption</span>
           </label>
         </div>
       </details>
