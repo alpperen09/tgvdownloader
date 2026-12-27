@@ -37,6 +37,8 @@
 
 **tgvdownloader**, Telegram Web’de izlediğiniz bir videoyu bilgisayarınıza kaydetmenizi, birden fazla videoyu tek klasöre indirmenizi veya seçiminizi kendi kanalınıza göndermenizi sağlayan bir Chrome uzantısıdır. Telegram’ın indirme düğmesini gizlediği kanallarda da oynatıcının yükleyebildiği videoları kaydedebilirsiniz.
 
+**Kardeş proje · [Telegram Worker](https://github.com/alpperen09/telegram-worker)** — Telegram Web’i açık tutmadan aktarım yapmak için Telegram Worker’ı Docker ile sunucunuzda çalıştırabilirsiniz. Geçmiş videoları arşivler ve yeni videoları otomatik olarak kanalınıza kopyalar.
+
 > [!IMPORTANT]
 > Yalnızca indirme veya paylaşma izniniz olan içerikler için kullanın. İşlem tamamlanana kadar Telegram Web sekmesini açık tutun.
 

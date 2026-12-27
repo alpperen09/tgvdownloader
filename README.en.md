@@ -37,6 +37,8 @@
 
 **tgvdownloader** is a Chrome extension for Telegram Web. Save a video from the player, download a selection to one folder or send it to your own channel. If Telegram hides the download button, the extension can still save videos that the web player can load.
 
+**Sister project · [Telegram Worker](https://github.com/alpperen09/telegram-worker/blob/main/README.en.md)** — Run Telegram Worker on your server with Docker to archive past videos and automatically copy new ones to your channel without keeping Telegram Web open.
+
 > [!IMPORTANT]
 > Only download or share content you have permission to use. Keep the Telegram Web tab open until the operation finishes.
 
